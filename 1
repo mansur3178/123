@@ -1,0 +1,155 @@
+import sys
+import os
+from PyQt5.QtWidgets import QApplication, QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QLabel, QTextEdit, QListWidget, QLineEdit, QFileDialog
+from PIL import Image, ImageFilter
+from PyQt5.QtGui import QPixmap
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QPixmap
+from PIL.ImageQt import ImageQt
+from PIL.ImageFilter import SHARPEN
+
+app = QApplication([])
+window = QWidget()
+window.resize(800, 600)
+
+list_files = QListWidget()
+file_button = QPushButton('Папка')
+white_black_button = QPushButton('Ч/Б фильтр')
+turn_right_button = QPushButton('Вправо')
+turn_left_button = QPushButton('Влево')
+mirror_button = QPushButton('Зеркало')
+blur_button = QPushButton('Блюр')
+sharpness_button = QPushButton('Резкость')
+picture_label = QLabel()
+
+
+
+layout_main = QHBoxLayout()
+layout_left = QVBoxLayout()
+layout_right = QVBoxLayout()
+layout_buttons = QHBoxLayout()
+
+layout_buttons.addWidget(white_black_button)
+layout_buttons.addWidget(turn_left_button)
+layout_buttons.addWidget(turn_right_button)
+layout_buttons.addWidget(mirror_button)
+layout_buttons.addWidget(blur_button)
+layout_buttons.addWidget(sharpness_button)
+
+layout_left.addWidget(file_button)
+layout_left.addWidget(list_files)
+layout_right.addWidget(picture_label, 95)
+layout_right.addLayout(layout_buttons)
+
+
+layout_main.addLayout(layout_left, 3)
+layout_main.addLayout(layout_right, 7)
+window.setLayout(layout_main)
+
+window.setStyleSheet("QWidget {background-color: grey; border: 2px dashed white; color: white; font-family: verdana; font-style: italic; font-size: 20px} QLineEdit {background-color: black}")
+
+workdir = ''
+
+def filter(files,extensions):
+    result = []
+    for filename in files:
+        for ext in extensions:
+            if filename.endswith(ext):
+                result.append(filename)
+    return result
+
+def chooseWorkdir():
+    global workdir 
+    workdir = QFileDialog.getExistingDirectory()
+
+
+def showFilenamesList():
+    extensions = ['.jpg', '.jpeg', '.png', '.gif', '.bmp']
+    chooseWorkdir()
+    filenames = filter(os.listdir(workdir), extensions)
+
+    list_files.clear()
+    for filename in filenames:
+        list_files.addItem(filename)
+
+file_button.clicked.connect(showFilenamesList)
+
+
+class ImageProcessor():
+    def __init__(self):
+        self.image = None
+        self.dir = None
+        self.filename = None
+        self.save_dir = 'Modified/'
+    
+    def loadImage(self, dir, filename):
+        self.dir = dir
+        self.filename = filename
+        image_path = os.path.join(dir, filename)
+        self.image = Image.open(image_path)
+    
+    def saveImage(self):
+        path = os.path.join(workdir, self.save_dir)
+        if not(os.path.exists(path) or os.path.isdir(path)):
+            os.mkdir(path)
+        fullname = os.path.join(path, self.filename)
+        self.image.save(fullname)
+    
+    def showImage(self, path):
+        picture_label.hide()
+        pixmapimage = QPixmap(path)
+        w, h = picture_label.width(), picture_label.height()
+        pixmapimage = pixmapimage.scaled(w, h, Qt.KeepAspectRatio)
+        picture_label.setPixmap(pixmapimage)
+        picture_label.show()
+    
+    def do_flip(self):
+        self.image = self.image.transpose(Image.FLIP_LEFT_RIGHT)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.save_dir, self.filename)
+        self.showImage(image_path)
+    
+    def do_left(self):
+        self.image = self.image.transpose(Image.ROTATE_270)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.save_dir, self.filename)
+        self.showImage(image_path)
+    
+    def do_right(self):
+        self.image = self.image.transpose(Image.ROTATE_90)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.save_dir, self.filename)
+        self.showImage(image_path)
+    
+    def do_sharpen(self):
+        self.image = self.image.filter(ImageFilter.SHARPEN)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.save_dir, self.filename)
+        self.showImage(image_path)
+    
+    def do_bw(self):
+        self.image = self.image.convert("L")
+        self.saveImage()
+        image_path = os.path.join(workdir, self.save_dir, self.filename)
+        self.showImage(image_path)
+
+def showChosenImage():
+    if list_files.currentRow() >= 0:
+        filename = list_files.currentItem().text()
+        workimage.loadImage(workdir, filename)
+        image_path = os.path.join(workimage.dir, workimage.filename)
+        workimage.showImage(image_path)
+workimage = ImageProcessor()
+
+turn_left_button.clicked.connect(workimage.do_left)
+turn_right_button.clicked.connect(workimage.do_right)
+mirror_button.clicked.connect(workimage.do_flip)
+white_black_button.clicked.connect(workimage.do_bw)
+sharpness_button.clicked.connect(workimage.do_sharpen)
+
+
+
+list_files.currentRowChanged.connect(showChosenImage)
+
+window.show()
+app.exec()
